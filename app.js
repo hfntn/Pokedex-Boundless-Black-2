@@ -1,0 +1,24 @@
+const API="https://pokeapi.co/api/v2/pokemon-species/";
+const TOTAL=1025, PAGE=48; let all=[], shown=0, selected=null;
+let states=JSON.parse(localStorage.getItem("bb2-states")||"{}");
+const $=id=>document.getElementById(id);
+const frNames={};
+const genRanges=[[1,151],[152,251],[252,386],[387,493],[494,649],[650,721],[722,809],[810,905],[906,1025]];
+genRanges.forEach((r,i)=>{let o=document.createElement("option");o.value=i+1;o.textContent="Génération "+(i+1);$("genFilter").append(o)});
+function status(n){return states[n]||"none"}
+function persist(){localStorage.setItem("bb2-states",JSON.stringify(states));updateStats()}
+function updateStats(){let c=Object.values(states).filter(x=>x==="caught").length,s=Object.values(states).filter(x=>x==="seen").length;$("caughtCount").textContent=c;$("seenCount").textContent=s;$("unknownCount").textContent=TOTAL-c-s;$("percent").textContent=Math.round(c/TOTAL*100)+"%"}
+function label(s){return s==="caught"?"Capturé":s==="seen"?"Vu":"Non rencontré"}
+function gen(n){return genRanges.findIndex(r=>n>=r[0]&&n<=r[1])+1}
+async function load(){try{const r=await fetch(API+"?limit="+TOTAL);if(!r.ok)throw Error("API indisponible");const d=await r.json();all=d.results.map((x,i)=>({id:i+1,url:x.url}));$("hint").textContent="Pokédex chargé · "+TOTAL+" espèces. Les données de base viennent de PokéAPI et ne remplacent pas les données spécifiques du hack.";renderMore()}catch(e){$("hint").textContent="Impossible de charger le Pokédex. Vérifie ta connexion puis recharge la page."}}
+async function info(id){if(frNames[id])return frNames[id];let d=await (await fetch(API+id+"/")).json();let name=d.names.find(x=>x.language.name==="fr")?.name||d.name;let p=await (await fetch("https://pokeapi.co/api/v2/pokemon/"+id+"/")).json();let types=p.types.map(t=>t.type.name);let data={id,name,types,img:p.sprites.other["official-artwork"].front_default||p.sprites.front_default};frNames[id]=data;return data}
+function filtered(){let q=$("search").value.toLocaleLowerCase("fr"),st=$("statusFilter").value,g=$("genFilter").value;return all.filter(x=>{let s=status(x.id);return(st==="all"||st===s)&&(g==="all"||String(gen(x.id))===g)&&(!q||String(x.id).includes(q)||(frNames[x.id]?.name||"").toLocaleLowerCase("fr").includes(q))})}
+async function renderMore(reset=false){if(reset){shown=0;$("grid").innerHTML=""}let list=filtered().slice(shown,shown+PAGE);for(let x of list){let d=await info(x.id),el=document.createElement("article");el.className="pokemon";el.innerHTML=`<img loading="lazy" src="${d.img||""}" alt=""><div class="num">N° ${String(d.id).padStart(4,"0")}</div><div class="pname">${d.name}</div><div class="types">${d.types.map(t=>`<span class="type">${t}</span>`).join("")}</div><div class="status ${status(d.id)}">${label(status(d.id))}</div>`;el.onclick=()=>openDetail(d);$("grid").append(el)}shown+=list.length;$("moreBtn").style.display=shown<filtered().length?"inline-block":"none";if(!list.length&&shown===0)$("grid").innerHTML="<p>Aucun résultat.</p>"}
+function openDetail(d){selected=d;$("detailBody").innerHTML=`<div class="detail-head"><img src="${d.img||""}"><div><div class="num">N° ${String(d.id).padStart(4,"0")}</div><h2>${d.name}</h2><div class="types">${d.types.map(t=>`<span class="type">${t}</span>`).join("")}</div><p class="muted">Génération ${gen(d.id)}</p></div></div>`;$("detail").showModal()}
+document.querySelectorAll("[data-state]").forEach(b=>b.onclick=()=>{if(!selected)return;states[selected.id]=b.dataset.state;if(b.dataset.state==="none")delete states[selected.id];persist();$("detail").close();renderMore(true)});
+$("search").oninput=()=>renderMore(true);$("statusFilter").onchange=()=>renderMore(true);$("genFilter").onchange=()=>renderMore(true);$("moreBtn").onclick=()=>renderMore();
+$("exportBtn").onclick=()=>{let blob=new Blob([JSON.stringify({version:1,states},null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="boundless-black-2-sauvegarde.json";a.click();URL.revokeObjectURL(a.href)};
+$("importFile").onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let d=JSON.parse(await f.text());if(!d.states)throw Error();states=d.states;persist();renderMore(true);alert("Sauvegarde importée.")}catch{alert("Fichier de sauvegarde invalide.")}};
+$("syncBtn").onclick=()=>alert("La synchronisation cloud nécessite de créer un projet Supabase gratuit et de renseigner ses clés. Cette première version conserve tes données localement et permet export/import. Le guide de configuration est dans le fichier README.");
+updateStats();load();
+if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
