@@ -8,12 +8,12 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand"><div class="ball">●</div><div><b>BOUNDLESS BLACK 2</b><small>POKÉDEX & COLLECTION</small></div></div>
+  <div class="brand"><div class="ball">●</div><div><b>BOUNDLESS BLACK 2</b><small>GUIDE & POKÉDEX</small></div></div>
   <button id="syncBtn" class="sync">☁ Synchronisation</button>
 </header>
-<main>
+<main id="collectionPage">
 <section class="hero">
-  <div><p class="eyebrow">MON POKÉDEX</p><h1>Ma collection</h1><p class="muted">Suis tes rencontres et tes captures.</p></div>
+  <div><p class="eyebrow">MON GUIDE BOUNDLESS BLACK 2</p><h1>Ma collection</h1><p class="muted">Retrouve les rencontres et les informations de chaque Pokémon.</p></div>
   <div class="progress-ring"><strong id="percent">0%</strong><small>capturés</small></div>
 </section>
 <section class="stats">
@@ -30,11 +30,13 @@
 <section id="grid" class="grid" aria-live="polite"></section>
 <div class="more"><button id="moreBtn" class="secondary">Afficher plus</button></div>
 </main>
+<main id="detailPage" class="detail-page" hidden>
+  <button id="backBtn" class="back-button">← Retour au Pokédex</button>
+  <section class="species-sheet">
+    <div id="detailBody"></div>
+    <div class="state-actions"><button data-state="none">Non rencontré</button><button data-state="seen">Vu</button><button data-state="caught">Capturé</button></div>
+  </section>
+</main>
 <footer><span>Progression enregistrée sur cet appareil.</span><div><button id="exportBtn">Exporter</button><label class="import">Importer<input id="importFile" type="file" accept="application/json"></label></div></footer>
-<dialog id="detail">
-  <form method="dialog"><button class="close" aria-label="Fermer">×</button></form>
-  <div id="detailBody"></div>
-  <div class="state-actions"><button data-state="none">Non rencontré</button><button data-state="seen">Vu</button><button data-state="caught">Capturé</button></div>
-</dialog>
 <script src="app.js"></script>
 </body></html>

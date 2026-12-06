@@ -5,6 +5,7 @@ const SEASONS = ["Printemps", "Été", "Automne", "Hiver"];
 let all = [];
 let shown = 0;
 let selected = null;
+let detailSequence = 0;
 let encounters = {};
 const cache = new Map();
 const localizedNames = {};
@@ -75,8 +76,13 @@ function filtered() {
 function card(item) {
   const element = document.createElement("article");
   element.className = "pokemon";
-  element.innerHTML = `<img loading="lazy" src="${item.image || ""}" alt=""><div class="num">N° ${String(item.id).padStart(4,"0")}</div><div class="pname">${item.name}</div><div class="types">${item.types.map(type => `<span class="type">${typeNames[type] || type}</span>`).join("")}</div><div class="status ${status(item.id)}">${label(status(item.id))}</div>`;
+  element.setAttribute("role", "link");
+  element.tabIndex = 0;
+  const locations = encounterRows(item.id).length;
+  const encounterLabel = locations ? `📍 ${locations} rencontre${locations > 1 ? "s" : ""}` : "📖 Fiche & données de rencontre";
+  element.innerHTML = `<img loading="lazy" src="${item.image || ""}" alt=""><div class="num">N° ${String(item.id).padStart(4,"0")}</div><div class="pname">${item.name}</div><div class="types">${item.types.map(type => `<span class="type">${typeNames[type] || type}</span>`).join("")}</div><div class="status ${status(item.id)}">${label(status(item.id))}</div><div class="card-encounters">${encounterLabel}<span>Voir la fiche →</span></div>`;
   element.onclick = () => openDetail(item.id);
+  element.onkeydown = event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openDetail(item.id); } };
   return element;
 }
 async function renderMore(reset = false) {
@@ -124,14 +130,49 @@ async function detailSections(item) {
   const evolutionMarkup = evolution.startsWith("<li>") ? `<ul class="evolution-list">${evolution}</ul>` : `<p>${evolution}</p>`;
   return `<div class="detail-columns"><section class="detail-section"><h3>Statistiques de base</h3><div class="stats-list">${stats}</div></section><section class="detail-section"><h3>Talents</h3><div class="types">${abilities || "Donnée indisponible."}</div><h3 class="subhead">Évolutions</h3>${evolutionMarkup}<h3 class="subhead">À propos</h3><p>${description}</p></section></div><p class="form-note">Les caractéristiques affichées proviennent de PokéAPI et correspondent à la forme standard. Les tables de rencontres restent spécifiques à Boundless Black 2.</p>${renderEncounters(item.id)}`;
 }
-async function openDetail(id) {
+function updateStateActions() {
+  if (!selected) return;
+  document.querySelectorAll("[data-state]").forEach(button => {
+    button.setAttribute("aria-pressed", String(button.dataset.state === status(selected.id)));
+  });
+}
+async function showDetailPage(id) {
+  const sequence = ++detailSequence;
+  $("collectionPage").hidden = true;
+  $("detailPage").hidden = false;
+  selected = null;
+  $("detailBody").innerHTML = `<p class="loading-detail">Chargement de la fiche n° ${String(id).padStart(4,"0")}…</p>`;
+  document.querySelector(".state-actions").hidden = true;
+  window.scrollTo(0, 0);
   try {
     const item = await info(id);
+    if (sequence !== detailSequence || location.hash !== `#pokemon/${id}`) return;
     selected = item;
-    $("detailBody").innerHTML = `<div class="detail-head"><img src="${item.image || ""}" alt=""><div><div class="num">N° ${String(item.id).padStart(4,"0")}</div><h2>${item.name}</h2><div class="types">${item.types.map(type => `<span class="type">${typeNames[type] || type}</span>`).join("")}</div><p class="muted">Génération ${item.generation}</p></div></div><div id="detailSections"><p class="loading-detail">Chargement des informations…</p></div>`;
-    $("detail").showModal();
+    $("detailBody").innerHTML = `<div class="detail-head"><img src="${item.image || ""}" alt=""><div><div class="num">N° ${String(item.id).padStart(4,"0")}</div><h1>${item.name}</h1><div class="types">${item.types.map(type => `<span class="type">${typeNames[type] || type}</span>`).join("")}</div><p class="muted">Génération ${item.generation}</p><span class="detail-status ${status(item.id)}">${label(status(item.id))}</span></div></div><div id="detailSections"><p class="loading-detail">Chargement des informations…</p></div>`;
+    document.querySelector(".state-actions").hidden = false;
+    updateStateActions();
     $("detailSections").innerHTML = await detailSections(item);
-  } catch { $("hint").textContent = "Certaines informations ne sont pas accessibles. Vérifie ta connexion Internet."; }
+  } catch {
+    if (sequence === detailSequence) {
+      $("detailBody").innerHTML = `<p class="loading-detail">Impossible de charger cette fiche. Vérifie ta connexion Internet.</p>`;
+      document.querySelector(".state-actions").hidden = true;
+    }
+  }
+}
+function openDetail(id) {
+  const route = `#pokemon/${id}`;
+  if (location.hash === route) showDetailPage(id);
+  else location.hash = route;
+}
+function routeChanged() {
+  const match = location.hash.match(/^#pokemon\/(\d{1,4})$/);
+  if (match && Number(match[1]) >= 1 && Number(match[1]) <= TOTAL) showDetailPage(Number(match[1]));
+  else {
+    detailSequence++;
+    selected = null;
+    $("detailPage").hidden = true;
+    $("collectionPage").hidden = false;
+  }
 }
 
 document.querySelectorAll("[data-state]").forEach(button => button.onclick = () => {
@@ -139,9 +180,13 @@ document.querySelectorAll("[data-state]").forEach(button => button.onclick = () 
   if (button.dataset.state === "none") delete states[selected.id];
   else states[selected.id] = button.dataset.state;
   persist();
-  $("detail").close();
+  $("detailBody").querySelector(".detail-status").className = `detail-status ${status(selected.id)}`;
+  $("detailBody").querySelector(".detail-status").textContent = label(status(selected.id));
+  updateStateActions();
   renderMore(true);
 });
+$("backBtn").onclick = () => { location.hash = ""; };
+window.addEventListener("hashchange", routeChanged);
 $("search").oninput = () => renderMore(true);
 $("statusFilter").onchange = () => renderMore(true);
 $("genFilter").onchange = () => renderMore(true);
@@ -167,6 +212,7 @@ async function load() {
     all = pokemon.results.map((entry, index) => ({id:index+1,name:entry.name}));
     $("hint").textContent = `Pokédex chargé · ${TOTAL} espèces. Les rencontres spécifiques au jeu sont sourcées dans sa documentation officielle; les données absentes sont signalées.`;
     await renderMore();
+    routeChanged();
   } catch {
     $("hint").textContent = "Impossible de charger le Pokédex ou les données de rencontres. Vérifie ta connexion puis recharge la page.";
   }
