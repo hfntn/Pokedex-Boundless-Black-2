@@ -206,7 +206,7 @@ async function load() {
   try {
     const [pokemon, encounterData] = await Promise.all([
       getJSON(`${API}pokemon-species/?limit=${TOTAL}`),
-      getJSON("./data/encounters.json")
+      getJSON("./data/encounters.json?v=4")
     ]);
     encounters = encounterData;
     all = pokemon.results.map((entry, index) => ({id:index+1,name:entry.name}));

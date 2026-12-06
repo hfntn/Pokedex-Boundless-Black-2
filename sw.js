@@ -1,8 +1,8 @@
-const CACHE = "bb2-pokedex-v3";
+const CACHE = "bb2-pokedex-v4";
 self.addEventListener("install", event => {
   self.skipWaiting();
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll([
-    "./", "./index.html", "./style.css", "./app.js", "./manifest.webmanifest", "./data/encounters.json"
+    "./", "./index.html", "./style.css?v=4", "./app.js?v=4", "./manifest.webmanifest", "./data/encounters.json?v=4"
   ])));
 });
 self.addEventListener("activate", event => event.waitUntil(
