@@ -1,0 +1,9 @@
+{
+  "name": "Boundless Black 2 Pokédex",
+  "short_name": "BB2 Pokédex",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f4f5f7",
+  "theme_color": "#e53935",
+  "icons": []
+}
